@@ -290,7 +290,7 @@ details p{font-size:12.5px;color:var(--slate);margin:9px 0 0;line-height:1.55}
   <div class="card" style="margin-top:16px" id="ccCard">
     <div class="toggle-hd"><h3 style="margin:0">Open reqs by cost center and hiring manager</h3>
       <div class="seg" id="ccGroup" role="group" aria-label="Group by">
-        <button data-g="cc" class="on">Cost center</button><button data-g="hm">Hiring manager</button><button data-g="rec">Recruiter</button><button data-g="cchm">Cost center + HM</button>
+        <button data-g="cc" class="on">Cost center</button><button data-g="hm">Hiring manager</button><button data-g="rec">Recruiter</button><button data-g="cchm">Cost center + HM</button><button data-g="cchmrec">Cost center + HM + TAP</button>
       </div>
     </div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:12px 0 4px">
@@ -301,7 +301,7 @@ details p{font-size:12.5px;color:var(--slate);margin:9px 0 0;line-height:1.55}
     </div>
     <p class="thin" id="ccNote" style="margin:6px 0 12px"></p>
     <div class="scroll"><table id="ccT"><thead></thead><tbody></tbody></table></div>
-    <details><summary>Method</summary><p id="ccMethod"></p><p>Type in any box to search and press Enter or click to add; add as many as you like (matches within a box are OR, across boxes are AND). Click a header to sort. Click a row to filter to it and break it down by cost center and hiring manager. The hiring manager is the supervisory org manager on the Workday req. Filters here do not change the tiles above, and the evergreen and at-offer toggles do not apply to this table.</p></details>
+    <details><summary>Method</summary><p id="ccMethod"></p><p>Type in any box to search and press Enter or click to add; add as many as you like (matches within a box are OR, across boxes are AND). Click a header to sort. Click a row to filter to it and break it down further (to cost center + HM, or to the TAP level if that grouping is on). TAP is the primary recruiter on the req. The hiring manager is the supervisory org manager on the Workday req. Filters here do not change the tiles above, and the evergreen and at-offer toggles do not apply to this table.</p></details>
   </div>
   <div class="card" style="margin-top:16px">
     <div class="toggle-hd"><h3 style="margin:0">Closing soon, worklist</h3>
@@ -996,7 +996,8 @@ const CC_MODES={
   cc:{cols:['Cost center','Reqs','HMs','Recruiters','Closing'],str:1,reqs:1},
   hm:{cols:['Hiring manager','Reqs','Cost centers','Recruiters','Closing'],str:1,reqs:1},
   rec:{cols:['Recruiter','Reqs','Cost centers','HMs','Closing'],str:1,reqs:1},
-  cchm:{cols:['Cost center','Hiring manager','Reqs','Recruiters','Closing'],str:2,reqs:2}
+  cchm:{cols:['Cost center','Hiring manager','Reqs','Recruiters','Closing'],str:2,reqs:2},
+  cchmrec:{cols:['Cost center','Hiring manager','TAP','Reqs','Closing'],str:3,reqs:3}
 };
 const CC_KEYS=['cc','hm','rec'];
 const cbUI={cc:{q:'',hi:0,open:false},hm:{q:'',hi:0,open:false},rec:{q:'',hi:0,open:false}};
@@ -1066,13 +1067,13 @@ function drawCC(){
   const rows=ccBase().filter(r=>ccMatch(r));
   const g=ccState.g,mode=CC_MODES[g],map=new Map();
   rows.forEach(r=>{
-    const key=g==='cc'?r.cc:g==='hm'?r.hm:g==='rec'?r.rec:r.cc+'\u0001'+r.hm;
+    const key=g==='cc'?r.cc:g==='hm'?r.hm:g==='rec'?r.rec:g==='cchm'?r.cc+'\u0001'+r.hm:r.cc+'\u0001'+r.hm+'\u0001'+r.rec;
     let o=map.get(key);
-    if(!o){o={meta:g==='cc'?{cc:r.cc}:g==='hm'?{hm:r.hm}:g==='rec'?{rec:r.rec}:{cc:r.cc,hm:r.hm},cc:r.cc,hm:r.hm,rec:r.rec,n:0,cl:0,ccs:new Set(),hms:new Set(),recs:new Set()};map.set(key,o);}
+    if(!o){o={meta:g==='cc'?{cc:r.cc}:g==='hm'?{hm:r.hm}:g==='rec'?{rec:r.rec}:g==='cchm'?{cc:r.cc,hm:r.hm}:{cc:r.cc,hm:r.hm,rec:r.rec},cc:r.cc,hm:r.hm,rec:r.rec,n:0,cl:0,ccs:new Set(),hms:new Set(),recs:new Set()};map.set(key,o);}
     o.n+=r.n;o.cl+=r.cl;o.ccs.add(r.cc);o.hms.add(r.hm);o.recs.add(r.rec);
   });
   const ccl=v=>ccLabel('cc',v);
-  let out=[...map.values()].map(o=>({meta:o.meta,cells:g==='cc'?[ccl(o.cc),o.n,o.hms.size,o.recs.size,o.cl]:g==='hm'?[o.hm,o.n,o.ccs.size,o.recs.size,o.cl]:g==='rec'?[o.rec,o.n,o.ccs.size,o.hms.size,o.cl]:[ccl(o.cc),o.hm,o.n,o.recs.size,o.cl]}));
+  let out=[...map.values()].map(o=>({meta:o.meta,cells:g==='cc'?[ccl(o.cc),o.n,o.hms.size,o.recs.size,o.cl]:g==='hm'?[o.hm,o.n,o.ccs.size,o.recs.size,o.cl]:g==='rec'?[o.rec,o.n,o.ccs.size,o.hms.size,o.cl]:g==='cchm'?[ccl(o.cc),o.hm,o.n,o.recs.size,o.cl]:[ccl(o.cc),o.hm,o.rec,o.n,o.cl]}));
   const k=ccState.k,d=ccState.dir;
   out.sort((a,b)=>{const av=a.cells[k],bv=b.cells[k];
     const c=typeof av==='string'?String(av).localeCompare(String(bv)):(av-bv);
@@ -1102,7 +1103,7 @@ document.querySelector('#ccT tbody').addEventListener('click',e=>{
   const tr=e.target.closest('tr');if(!tr||tr.dataset.i==null)return;
   const o=ccShown[+tr.dataset.i];if(!o)return;
   Object.keys(o.meta).forEach(k=>{ccState.sel[k]=new Set([o.meta[k]]);});
-  ccSetGroup('cchm');
+  ccSetGroup(ccState.g==='cchmrec'?'cchmrec':'cchm');
 });
 drawCC();
 
