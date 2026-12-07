@@ -198,6 +198,19 @@ details p{font-size:12.5px;color:var(--slate);margin:9px 0 0;line-height:1.55}
 .leaderPanel .acts{display:flex;gap:8px;padding:6px 4px 2px;border-top:1px solid var(--line);margin-top:6px}
 .leaderPanel .acts button{background:none;border:none;color:var(--blue);font-family:var(--mono);font-size:10px;cursor:pointer;letter-spacing:.05em;text-transform:uppercase;padding:2px 0}
 .leaderNote{font-size:11px;color:var(--slate);font-style:italic}
+.cb{position:relative;flex:1 1 240px;min-width:220px;max-width:380px}
+.cbBox{display:flex;flex-wrap:wrap;gap:4px;align-items:center;border:1px solid #D2D2D2;border-radius:4px;background:var(--card);padding:3px 6px;min-height:30px;cursor:text}
+.cbBox:focus-within{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue)}
+.cbChips{display:contents}
+.cbChip{background:var(--navy);color:#fff;border-radius:3px;font-size:11px;padding:2px 6px;display:inline-flex;gap:5px;align-items:center;cursor:pointer;max-width:100%}
+.cbChip b{font-weight:400;opacity:.7}
+.cbChip:hover b{opacity:1}
+.cbIn{flex:1 1 90px;min-width:90px;border:none;outline:none;background:none;font-family:var(--mono);font-size:11px;color:var(--ink);padding:3px 2px}
+.cbList{position:absolute;z-index:30;top:calc(100% + 2px);left:0;right:0;min-width:260px;background:var(--card);border:1px solid #D2D2D2;border-radius:4px;max-height:280px;overflow-y:auto;display:none;box-shadow:0 6px 18px rgba(0,23,49,.14)}
+.cbOpt{display:flex;justify-content:space-between;gap:10px;padding:6px 10px;font-size:12px;cursor:pointer}
+.cbOpt.hi,.cbOpt:hover{background:#EAF2FF}
+.cbOpt .mono{color:var(--slate)}
+.cbMore{padding:6px 10px;font-size:11px;color:var(--slate)}
 .ccSel{font-family:var(--mono);font-size:11px;padding:6px 8px;border:1px solid var(--line);border-radius:4px;background:var(--card);color:var(--ink);max-width:340px;min-width:170px}
 .ccBtn{font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;padding:6px 12px;border:1px solid var(--line);border-radius:4px;background:var(--card);color:var(--slate);cursor:pointer}
 .ccBtn:hover{color:var(--navy);background:#F1F1F1}
@@ -281,14 +294,14 @@ details p{font-size:12.5px;color:var(--slate);margin:9px 0 0;line-height:1.55}
       </div>
     </div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:12px 0 4px">
-      <select class="ccSel" id="ccSelCC" aria-label="Cost center"></select>
-      <select class="ccSel" id="ccSelHM" aria-label="Hiring manager"></select>
-      <select class="ccSel" id="ccSelRec" aria-label="Recruiter"></select>
+      <div class="cb" id="cb_cc"><div class="cbBox"><span class="cbChips"></span><input type="text" class="cbIn" placeholder="Cost center: type to search" autocomplete="off" aria-label="Cost center"></div><div class="cbList"></div></div>
+      <div class="cb" id="cb_hm"><div class="cbBox"><span class="cbChips"></span><input type="text" class="cbIn" placeholder="Hiring manager: type to search" autocomplete="off" aria-label="Hiring manager"></div><div class="cbList"></div></div>
+      <div class="cb" id="cb_rec"><div class="cbBox"><span class="cbChips"></span><input type="text" class="cbIn" placeholder="Recruiter: type to search" autocomplete="off" aria-label="Recruiter"></div><div class="cbList"></div></div>
       <button class="ccBtn" id="ccReset">Reset</button>
     </div>
     <p class="thin" id="ccNote" style="margin:6px 0 12px"></p>
     <div class="scroll"><table id="ccT"><thead></thead><tbody></tbody></table></div>
-    <details><summary>Method</summary><p id="ccMethod"></p><p>Click a header to sort. Click a row to filter to it and break it down by cost center and hiring manager. The hiring manager is the supervisory org manager on the Workday req. Filters here do not change the tiles above, and the evergreen and at-offer toggles do not apply to this table.</p></details>
+    <details><summary>Method</summary><p id="ccMethod"></p><p>Type in any box to search and press Enter or click to add; add as many as you like (matches within a box are OR, across boxes are AND). Click a header to sort. Click a row to filter to it and break it down by cost center and hiring manager. The hiring manager is the supervisory org manager on the Workday req. Filters here do not change the tiles above, and the evergreen and at-offer toggles do not apply to this table.</p></details>
   </div>
   <div class="card" style="margin-top:16px">
     <div class="toggle-hd"><h3 style="margin:0">Closing soon, worklist</h3>
@@ -975,35 +988,81 @@ document.getElementById('closingSearch').addEventListener('input',drawClosingWor
 
 /* ---------- cost center / hiring manager explorer ---------- */
 const CC_ROWS=(DATA.live.cost_center_rows||[]).map(r=>({cc:r[0],hm:r[1],rec:r[2],n:r[3],cl:r[4]}));
-const ccState={g:'cc',cc:'',hm:'',rec:'',k:1,dir:-1};
+const CC_CODES=DATA.live.cost_center_codes||{};
+const ccState={g:'cc',k:1,dir:-1,sel:{cc:new Set(),hm:new Set(),rec:new Set()}};
 const ccEsc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const ccLabel=(key,v)=>(key==='cc'&&CC_CODES[v])?CC_CODES[v]+' · '+v:v;
 const CC_MODES={
   cc:{cols:['Cost center','Reqs','HMs','Recruiters','Closing'],str:1,reqs:1},
   hm:{cols:['Hiring manager','Reqs','Cost centers','Recruiters','Closing'],str:1,reqs:1},
   rec:{cols:['Recruiter','Reqs','Cost centers','HMs','Closing'],str:1,reqs:1},
   cchm:{cols:['Cost center','Hiring manager','Reqs','Recruiters','Closing'],str:2,reqs:2}
 };
+const CC_KEYS=['cc','hm','rec'];
+const cbUI={cc:{q:'',hi:0,open:false},hm:{q:'',hi:0,open:false},rec:{q:'',hi:0,open:false}};
 let ccShown=[];
 function ccBase(){
   if(!leaderFilterOn()) return CC_ROWS;
   const an=new Set(activeNames());
   return CC_ROWS.filter(r=>an.has(r.rec));
 }
-function ccMatch(r,skip){
-  return (skip==='cc'||!ccState.cc||r.cc===ccState.cc)&&(skip==='hm'||!ccState.hm||r.hm===ccState.hm)&&(skip==='rec'||!ccState.rec||r.rec===ccState.rec);
+function ccMatch(r,skip){return CC_KEYS.every(k=>k===skip||!ccState.sel[k].size||ccState.sel[k].has(r[k]));}
+function ccOptions(key){const m={};ccBase().filter(r=>ccMatch(r,key)).forEach(r=>{m[r[key]]=(m[r[key]]||0)+r.n;});return m;}
+function cbMatches(key){
+  const m=ccOptions(key),q=cbUI[key].q.trim().toLowerCase(),toks=q.split(/\s+/).filter(Boolean);
+  const list=Object.keys(m).filter(v=>!ccState.sel[key].has(v)).filter(v=>{const l=ccLabel(key,v).toLowerCase();return toks.every(t=>l.includes(t));});
+  const rank=v=>(q&&(ccLabel(key,v).toLowerCase().startsWith(q)||v.toLowerCase().startsWith(q)))?0:1;
+  list.sort((a,b)=>rank(a)-rank(b)||a.localeCompare(b));
+  return list.map(v=>[v,m[v]]);
 }
-function ccFillSel(id,key,label){
-  const m={};
-  ccBase().filter(r=>ccMatch(r,key)).forEach(r=>{m[r[key]]=(m[r[key]]||0)+r.n;});
-  if(ccState[key]&&!(ccState[key] in m)) ccState[key]='';
-  document.getElementById(id).innerHTML='<option value="">'+label+': all</option>'+
-    Object.keys(m).sort((a,b)=>a.localeCompare(b)).map(v=>'<option value="'+ccEsc(v)+'"'+(v===ccState[key]?' selected':'')+'>'+ccEsc(v)+' ('+m[v]+')</option>').join('');
+function cbRender(key){
+  const box=document.getElementById('cb_'+key),ui=cbUI[key],list=box.querySelector('.cbList');
+  box.querySelector('.cbChips').innerHTML=[...ccState.sel[key]].map(v=>'<span class="cbChip" data-v="'+ccEsc(v)+'" title="Remove">'+ccEsc(ccLabel(key,v))+' <b>&times;</b></span>').join('');
+  if(!ui.open){list.style.display='none';return;}
+  const all=cbMatches(key);
+  if(ui.hi>=all.length) ui.hi=Math.max(0,all.length-1);
+  const shown=all.slice(0,60);
+  list.innerHTML=shown.length?shown.map((o,i)=>'<div class="cbOpt'+(i===ui.hi?' hi':'')+'" data-v="'+ccEsc(o[0])+'"><span>'+ccEsc(ccLabel(key,o[0]))+'</span><span class="mono">'+o[1]+'</span></div>').join('')+(all.length>60?'<div class="cbMore">'+(all.length-60)+' more, keep typing</div>':''):'<div class="cbMore">No match</div>';
+  list.style.display='block';
+  const h=list.querySelector('.hi');
+  if(h){if(h.offsetTop<list.scrollTop) list.scrollTop=h.offsetTop; else if(h.offsetTop+h.offsetHeight>list.scrollTop+list.clientHeight) list.scrollTop=h.offsetTop+h.offsetHeight-list.clientHeight;}
 }
+function cbAdd(key,v){
+  ccState.sel[key].add(v);cbUI[key].q='';cbUI[key].hi=0;
+  document.querySelector('#cb_'+key+' .cbIn').value='';
+  drawCC();
+}
+CC_KEYS.forEach(key=>{
+  const box=document.getElementById('cb_'+key),inp=box.querySelector('.cbIn'),ui=cbUI[key];
+  box.querySelector('.cbBox').addEventListener('mousedown',e=>{if(e.target!==inp&&!e.target.closest('.cbChip')){e.preventDefault();inp.focus();}});
+  inp.addEventListener('focus',()=>{ui.open=true;cbRender(key);});
+  inp.addEventListener('input',()=>{ui.q=inp.value;ui.open=true;ui.hi=0;cbRender(key);});
+  inp.addEventListener('keydown',e=>{
+    const n=Math.min(cbMatches(key).length,60);
+    if(e.key==='ArrowDown'){e.preventDefault();ui.open=true;ui.hi=n?(ui.hi+1)%n:0;cbRender(key);}
+    else if(e.key==='ArrowUp'){e.preventDefault();ui.open=true;ui.hi=n?(ui.hi-1+n)%n:0;cbRender(key);}
+    else if(e.key==='Enter'){const all=cbMatches(key);if(all.length){e.preventDefault();cbAdd(key,all[Math.min(ui.hi,all.length-1)][0]);}}
+    else if(e.key==='Escape'){ui.open=false;cbRender(key);}
+    else if(e.key==='Tab'){ui.open=false;cbRender(key);}
+    else if(e.key==='Backspace'&&!inp.value&&ccState.sel[key].size){const last=[...ccState.sel[key]].pop();ccState.sel[key].delete(last);drawCC();}
+  });
+  box.querySelector('.cbList').addEventListener('mousedown',e=>{
+    const o=e.target.closest('.cbOpt');if(!o)return;
+    e.preventDefault();cbAdd(key,o.dataset.v);
+  });
+  box.querySelector('.cbChips').addEventListener('click',e=>{
+    const c=e.target.closest('.cbChip');if(!c)return;
+    ccState.sel[key].delete(c.dataset.v);drawCC();
+  });
+});
+document.addEventListener('mousedown',e=>{
+  CC_KEYS.forEach(key=>{if(cbUI[key].open&&!document.getElementById('cb_'+key).contains(e.target)){cbUI[key].open=false;cbRender(key);}});
+});
 function drawCC(){
   if(!document.getElementById('ccT')) return;
   if(!CC_ROWS.length){document.getElementById('ccNote').textContent='No cost center data in this refresh.';return;}
-  ccFillSel('ccSelCC','cc','Cost center');ccFillSel('ccSelHM','hm','Hiring manager');ccFillSel('ccSelRec','rec','Recruiter');
-  ccFillSel('ccSelCC','cc','Cost center');
+  CC_KEYS.forEach(key=>{const have=new Set(ccBase().map(r=>r[key]));[...ccState.sel[key]].forEach(v=>{if(!have.has(v)) ccState.sel[key].delete(v);});});
+  CC_KEYS.forEach(cbRender);
   const rows=ccBase().filter(r=>ccMatch(r));
   const g=ccState.g,mode=CC_MODES[g],map=new Map();
   rows.forEach(r=>{
@@ -1012,7 +1071,8 @@ function drawCC(){
     if(!o){o={meta:g==='cc'?{cc:r.cc}:g==='hm'?{hm:r.hm}:g==='rec'?{rec:r.rec}:{cc:r.cc,hm:r.hm},cc:r.cc,hm:r.hm,rec:r.rec,n:0,cl:0,ccs:new Set(),hms:new Set(),recs:new Set()};map.set(key,o);}
     o.n+=r.n;o.cl+=r.cl;o.ccs.add(r.cc);o.hms.add(r.hm);o.recs.add(r.rec);
   });
-  let out=[...map.values()].map(o=>({meta:o.meta,cells:g==='cc'?[o.cc,o.n,o.hms.size,o.recs.size,o.cl]:g==='hm'?[o.hm,o.n,o.ccs.size,o.recs.size,o.cl]:g==='rec'?[o.rec,o.n,o.ccs.size,o.hms.size,o.cl]:[o.cc,o.hm,o.n,o.recs.size,o.cl]}));
+  const ccl=v=>ccLabel('cc',v);
+  let out=[...map.values()].map(o=>({meta:o.meta,cells:g==='cc'?[ccl(o.cc),o.n,o.hms.size,o.recs.size,o.cl]:g==='hm'?[o.hm,o.n,o.ccs.size,o.recs.size,o.cl]:g==='rec'?[o.rec,o.n,o.ccs.size,o.hms.size,o.cl]:[ccl(o.cc),o.hm,o.n,o.recs.size,o.cl]}));
   const k=ccState.k,d=ccState.dir;
   out.sort((a,b)=>{const av=a.cells[k],bv=b.cells[k];
     const c=typeof av==='string'?String(av).localeCompare(String(bv)):(av-bv);
@@ -1031,8 +1091,7 @@ function drawCC(){
 }
 function ccSetGroup(g){ccState.g=g;ccState.k=CC_MODES[g].reqs;ccState.dir=-1;drawCC();}
 document.getElementById('ccGroup').addEventListener('click',e=>{const b=e.target.closest('button');if(b)ccSetGroup(b.dataset.g);});
-[['ccSelCC','cc'],['ccSelHM','hm'],['ccSelRec','rec']].forEach(([id,key])=>document.getElementById(id).addEventListener('change',e=>{ccState[key]=e.target.value;drawCC();}));
-document.getElementById('ccReset').addEventListener('click',()=>{ccState.cc='';ccState.hm='';ccState.rec='';ccSetGroup('cc');});
+document.getElementById('ccReset').addEventListener('click',()=>{CC_KEYS.forEach(k=>{ccState.sel[k]=new Set();cbUI[k].q='';document.querySelector('#cb_'+k+' .cbIn').value='';});ccSetGroup('cc');});
 document.querySelector('#ccT thead').addEventListener('click',e=>{
   const th=e.target.closest('th');if(!th)return;
   const k=+th.dataset.k;
@@ -1042,8 +1101,8 @@ document.querySelector('#ccT thead').addEventListener('click',e=>{
 document.querySelector('#ccT tbody').addEventListener('click',e=>{
   const tr=e.target.closest('tr');if(!tr||tr.dataset.i==null)return;
   const o=ccShown[+tr.dataset.i];if(!o)return;
-  Object.assign(ccState,o.meta);
-  ccSetGroup(ccState.g==='cchm'?'cchm':'cchm');
+  Object.keys(o.meta).forEach(k=>{ccState.sel[k]=new Set([o.meta[k]]);});
+  ccSetGroup('cchm');
 });
 drawCC();
 
