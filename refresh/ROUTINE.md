@@ -7,10 +7,11 @@ Everything this needs is in the repo's refresh/ folder (this file, QUERIES.md, m
 which .assetsignore keeps off the site. Nothing is needed from any other folder.
 
 1. Attach the repo with claude-code-remote `add_repo` (push access). No pasted token.
-2. `GIT_LFS_SKIP_SMUDGE=1 git clone --depth 1 https://github.com/sethdavisatl/TA-Dashboard.git`
+2. `GIT_LFS_SKIP_SMUDGE=1 git clone --depth 30 https://github.com/sethdavisatl/TA-Dashboard.git`
    and `cd TA-Dashboard`. Below, paths are relative to the clone.
-3. Read the last commit message ("Refresh #N (Mon D)"); today's refresh is N+1.
-   If today's date is already refreshed, stop and report.
+3. Find the last refresh with `git log -1 --grep='^Refresh #' --format=%s`
+   ("Refresh #N (Mon D)"; other commits, such as changes to refresh/, don't count).
+   Today's refresh is N+1. If that commit's date label is already today, stop and report.
 4. Run every Gem `query_metrics` pull in refresh/QUERIES.md and write the files into a fresh
    PULLS dir outside the clone, such as /tmp/pulls. Never commit raw Gem pulls.
    new7 uses now minus 7 days as epoch seconds.
