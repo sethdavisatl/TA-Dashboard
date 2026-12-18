@@ -1037,6 +1037,7 @@ function cbRender(key){
 function cbAdd(key,v){
   ccState.sel[key].add(v);cbUI[key].q='';cbUI[key].hi=0;
   document.querySelector('#cb_'+key+' .cbIn').value='';
+  if(key==='prof'&&ccState.g!=='cchmrec'){ccState.g='cchmrec';ccState.k=ccMode('cchmrec').reqs;ccState.dir=-1;}
   drawCC();
 }
 CC_KEYS.forEach(key=>{
@@ -1110,7 +1111,7 @@ document.querySelector('#ccT tbody').addEventListener('click',e=>{
   const tr=e.target.closest('tr');if(!tr||tr.dataset.i==null)return;
   const o=ccShown[+tr.dataset.i];if(!o)return;
   Object.keys(o.meta).forEach(k=>{ccState.sel[k]=new Set([o.meta[k]]);});
-  ccSetGroup(ccState.g==='cchmrec'?'cchmrec':'cchm');
+  ccSetGroup(ccState.g==='cchmrec'||ccState.g==='prof'?'cchmrec':'cchm');
 });
 drawCC();
 
