@@ -54,8 +54,8 @@ Recruiter names are written exactly as Gem returns them. Keep Gem's own rows lik
   Lines `Recruiter|Yes or No|n`.
 - `profile.txt`: group primary_recruiter_id + dim__PipelineMetricsJob__profile, filter Open,
   limit 1000. Lines `Recruiter|Profile|n`.
-- `cc.txt`: group department_id + hiring_manager_id + primary_recruiter_id, filter Open,
-  limit 1000. Lines `CostCenter|HiringManager|Recruiter|n`, in Gem's order.
+- `cc.txt`: group department_id + hiring_manager_id + primary_recruiter_id + profile, filter Open,
+  limit 1000. Lines `CostCenter|HiringManager|Recruiter|Profile|n`, in Gem's order.
 - `close_r2.txt`, `close_r3.txt`, `close_off.txt`: group dim__PipelineMetricsJob__id +
   primary_recruiter_id + department_id + hiring_manager_id + profile, filters status Open and
   dim__PipelineMetricsJob__job_num_candidates_in_stage__CUSTOM:round 2 pdx (r2),

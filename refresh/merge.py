@@ -63,8 +63,14 @@ for l in lines('otis.txt'):
     otis[w] = kv(body)
 evg = [l.split('|') for l in lines('evergreen.txt')]
 prof = [l.split('|') for l in lines('profile.txt')]
-cc = [l.split('|') for l in lines('cc.txt')]
-close = {k: [l.split('|') for l in lines(f'close_{k}.txt')] for k in ('r2', 'r3', 'off')}
+# cc.txt lines are CostCenter|HiringManager|Recruiter|Profile|n (older 4 field form has no Profile)
+cc = []
+for _l in lines('cc.txt'):
+    _f = _l.split('|')
+    if len(_f) == 4:
+        _f = _f[:3] + [''] + _f[3:]
+    cc.append(_f)
+close = {k: [l.rsplit('|', 4) for l in lines(f'close_{k}.txt')] for k in ('r2', 'r3', 'off')}  # rsplit: job titles can contain a pipe
 new7 = kv(lines('new7.txt')[0])
 status_open = int(re.search(r'Open (\d+)', lines('status.txt')[0]).group(1))
 src = {w: stage_file(f'src{w}.txt') for w in ('7', '30', '90')}
@@ -120,7 +126,7 @@ profiles_by = defaultdict(list)
 for r, p, n in prof:
     profiles_by[r].append((p, int(n)))
 hms_by = defaultdict(set)
-for c, h, r, n in cc:
+for c, h, r, p, n in cc:
     hms_by[r].add(h)
 closing_jobs = OrderedDict()  # JR key -> (title, rec, cc, hm, profile)
 for k in ('r2', 'r3', 'off'):
@@ -175,12 +181,12 @@ uniq = {p for r in T for p, _ in profiles_by.get(r, ())}
 L['unique_reqs'] = len(uniq)
 L['repeat_postings'] = (tracked_open - tracked_evg) - len(uniq)
 
-cl_cell = defaultdict(set)
+cl_cell = defaultdict(set)  # keyed by (cc, hm, rec, profile)
 for j, (_, r, c, h, p) in closing_jobs.items():
-    cl_cell[(c, h, r)].add(j)
-L['cost_center_rows'] = [[c, h, r, int(n), len(cl_cell.get((c, h, r), ()))] for c, h, r, n in cc]
-L['cost_center_total'] = sum(int(n) for _, _, _, n in cc)
-L['cost_center_tracked_total'] = sum(int(n) for _, _, r, n in cc if r in T)
+    cl_cell[(c, h, r, p)].add(j)
+L['cost_center_rows'] = [[c, h, r, int(n), len(cl_cell.get((c, h, r, p), ())), p] for c, h, r, p, n in cc]
+L['cost_center_total'] = sum(int(n) for _, _, _, _, n in cc)
+L['cost_center_tracked_total'] = sum(int(n) for _, _, r, _, n in cc if r in T)
 
 agg = OrderedDict()
 for j, (title, r, c, h, p) in closing_jobs.items():
